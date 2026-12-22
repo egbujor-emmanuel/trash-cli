@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import process from 'node:process';
 import meow from 'meow';
 import {globby} from 'globby';
@@ -52,11 +53,15 @@ if (cli.input.length === 0) {
 	process.exit(1);
 }
 
-const files = await globby(cli.input, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+// Globs use `/` as separator and treat `\` as an escape character, so Windows paths must be converted.
+const toPattern = pattern => path.sep === '\\' ? pattern.replaceAll('\\', '/') : pattern;
+const toNativePath = file => path.sep === '\\' ? file.replaceAll('/', '\\') : file;
+
+const files = await globby(cli.input.map(pattern => toPattern(pattern)), {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
 await trash(files);
 
 if (cli.flags.verbose) {
 	for (const file of files) {
-		console.log(file);
+		console.log(toNativePath(file));
 	}
 }
