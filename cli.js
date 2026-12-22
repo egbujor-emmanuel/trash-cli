@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import process from 'node:process';
 import meow from 'meow';
 import {globby} from 'globby';
@@ -52,7 +53,13 @@ if (cli.input.length === 0) {
 	process.exit(1);
 }
 
-const files = await globby(cli.input, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+// Glob patterns need forward slashes; a backslash is an escape character there.
+const toPattern = pattern => path.sep === '\\' ? pattern.replaceAll('\\', '/') : pattern;
+const toNativePath = file => path.sep === '\\' ? path.normalize(file) : file;
+
+const patterns = cli.input.map(pattern => toPattern(pattern));
+const matches = await globby(patterns, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+const files = matches.map(file => toNativePath(file));
 await trash(files);
 
 if (cli.flags.verbose) {
