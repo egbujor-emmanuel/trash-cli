@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import process from 'node:process';
 import meow from 'meow';
 import {globby} from 'globby';
@@ -52,7 +53,15 @@ if (cli.input.length === 0) {
 	process.exit(1);
 }
 
-const files = await globby(cli.input, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+// Globs require forward slashes, so Windows paths must be converted first
+const isWindows = path.sep === '\\';
+const patterns = isWindows ? cli.input.map(pattern => pattern.replaceAll('\\', '/')) : cli.input;
+
+let files = await globby(patterns, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+if (isWindows) {
+	files = files.map(file => path.normalize(file));
+}
+
 await trash(files);
 
 if (cli.flags.verbose) {
