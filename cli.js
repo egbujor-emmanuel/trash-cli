@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import process from 'node:process';
 import meow from 'meow';
 import {globby} from 'globby';
@@ -52,11 +53,15 @@ if (cli.input.length === 0) {
 	process.exit(1);
 }
 
-const files = await globby(cli.input, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
+// Glob patterns need forward slashes, but Windows paths use backslashes (which globs treat as escapes).
+const isWindows = process.platform === 'win32';
+const patterns = isWindows ? cli.input.map(pattern => pattern.replaceAll('\\', '/')) : cli.input;
+
+const files = await globby(patterns, {expandDirectories: false, onlyFiles: false, dot: cli.flags.dot});
 await trash(files);
 
 if (cli.flags.verbose) {
 	for (const file of files) {
-		console.log(file);
+		console.log(isWindows ? path.normalize(file) : file);
 	}
 }
