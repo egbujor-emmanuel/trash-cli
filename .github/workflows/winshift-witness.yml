@@ -1,0 +1,63 @@
+name: WinShift witness
+
+on:
+  push:
+    branches:
+      - winshift/witness/**
+
+permissions:
+  contents: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: patient
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: egbujor-emmanuel/winshift
+          ref: "80e5e5d79bb2c2c2efbdf3b1e24611f60ceda556"
+          path: winshift
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+        working-directory: patient
+      - run: npm ci
+        working-directory: winshift
+      - run: node winshift/bin/winshift.ts witness-run --project patient --out witness.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "always()"
+        with:
+          name: winshift-witness
+          path: witness.json
+          if-no-files-found: error
+
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: winshift-sonar-egbujor-emmanuel_trash-cli
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: b3e4e844f1307fdf1d54e73302df3e75540698c8
+          fetch-depth: "0"
+      - run: git checkout --detach aa34e93727b2cc1fec5aa37761fd37f5aea11544
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: "${{ secrets.SONAR_TOKEN }}"
+        with:
+          args: "-Dsonar.organization=egbujor-emmanuel -Dsonar.projectKey=egbujor-emmanuel_trash-cli -Dsonar.branch.name=master -Dsonar.projectVersion=aa34e93727b2cc1fec5aa37761fd37f5aea11544 -Dsonar.scm.revision=aa34e93727b2cc1fec5aa37761fd37f5aea11544 -Dsonar.qualitygate.wait=false"
+      - run: git checkout --detach b3e4e844f1307fdf1d54e73302df3e75540698c8
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: "${{ secrets.SONAR_TOKEN }}"
+        with:
+          args: "-Dsonar.organization=egbujor-emmanuel -Dsonar.projectKey=egbujor-emmanuel_trash-cli -Dsonar.branch.name=master -Dsonar.projectVersion=b3e4e844f1307fdf1d54e73302df3e75540698c8 -Dsonar.scm.revision=b3e4e844f1307fdf1d54e73302df3e75540698c8 -Dsonar.qualitygate.wait=false"
